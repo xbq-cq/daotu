@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>思图 · 思维导图（本地离线版）</title>
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand" title="思图 · 本地离线思维导图">
+      <span class="brand-logo">思</span>
+      <span class="brand-name">思图</span>
+    </div>
+    <button class="tb-btn icon-only" id="btn-sidebar" title="显示 / 隐藏左侧栏"></button>
+    <div class="view-switch" id="view-switch" role="tablist" aria-label="视图模式">
+      <button type="button" data-mode="map" class="active" title="思维导图视图（画布）">思维导图</button>
+      <button type="button" data-mode="horiz" title="横向视图（合并单元格嵌套表格：一级节点第 1 列，二级节点第 2 列，逐列向右展开）">横向视图</button>
+      <button type="button" data-mode="nested" title="横向视图（表格嵌套）：上下两级组成一行两列表格，下级表格嵌套在下级单元格中（不支持折叠展开）">嵌套横向</button>
+      <button type="button" data-mode="outline" title="大纲视图（层级大纲，可直接编辑）">大纲视图</button>
+    </div>
+    <nav class="breadcrumb" id="breadcrumb" aria-label="导图路径"></nav>
+    <span class="tb-sep"></span>
+    <div class="tb-group" id="tb-history">
+      <button class="tb-btn icon-only" id="btn-undo" title="撤销 (Ctrl+Z)"></button>
+      <button class="tb-btn icon-only" id="btn-redo" title="重做 (Ctrl+Y)"></button>
+    </div>
+    <span class="tb-sep"></span>
+    <div class="tb-group" id="tb-node">
+      <button class="tb-btn" id="btn-add-child" title="添加子节点 (Tab)"><span class="ic-wrap"></span><span class="tb-label">子节点</span></button>
+      <button class="tb-btn" id="btn-add-sibling" title="添加同级节点 (Enter)"><span class="ic-wrap"></span><span class="tb-label">同级</span></button>
+      <button class="tb-btn icon-only" id="btn-delete" title="删除选中节点 (Delete)"></button>
+    </div>
+    <span class="tb-sep"></span>
+    <div class="tb-group">
+      <button class="tb-btn" id="btn-insert" title="插入表格 / 概要 / 联系 / 边界 / 图片 / 超链接"><span class="ic-wrap"></span><span class="tb-label">插入</span><span class="caret"></span></button>
+      <button class="tb-btn" id="btn-layout" title="布局与间隔"><span class="ic-wrap"></span><span class="tb-label">布局</span><span class="caret"></span></button>
+      <button class="tb-btn" id="btn-theme" title="主题"><span class="ic-wrap"></span><span class="tb-label">主题</span><span class="caret"></span></button>
+      <button class="tb-btn icon-only" id="btn-drill" title="下钻到子导图 (Alt+↓)"><span class="ic-wrap"></span></button>
+      <button class="tb-btn icon-only" id="btn-drill-up" title="上钻返回上级导图 (Alt+↑)"><span class="ic-wrap"></span></button>
+      <button class="tb-btn icon-only" id="btn-nav" title="导航大纲：点击节点快速跳转（支持导图 / 横向 / 嵌套 / 大纲视图）"><span class="ic-wrap"></span></button>
+      <button class="tb-btn icon-only" id="btn-ai" title="AI 助手对话：总结导图 / 提问 / 自动生成导图（需在设置中配置 API）"><span class="ic-wrap"></span></button>
+      <button class="tb-btn icon-only" id="btn-settings" title="设置：AI 对话 / OCR 图片文字识别 API"><span class="ic-wrap"></span></button>
+    </div>
+    <div class="tb-spacer"></div>
+    <div class="search-box" id="search-box">
+      <span class="ic-wrap search-ic"></span>
+      <input id="search-input" type="text" placeholder="搜索节点/备注/批注/表格/附件/图片 (Ctrl+F)" autocomplete="off" spellcheck="false">
+      <span class="search-count" id="search-count"></span>
+      <button class="search-tool-btn" id="btn-replace" type="button" title="查找与替换 (Ctrl+H)"></button>
+      <div class="search-panel" id="search-panel" hidden></div>
+    </div>
+    <button class="tb-btn" id="btn-export" title="导出网页 / 图片 / Markdown / 工程文件"><span class="ic-wrap"></span><span class="tb-label">导出</span><span class="caret"></span></button>
+    <button class="tb-btn" id="btn-import" title="导入工程文件 (.mmap) 或更多操作"><span class="ic-wrap"></span><span class="tb-label">文件</span><span class="caret"></span></button>
+    <button class="tb-btn icon-only" id="btn-inspector" title="显示 / 隐藏右侧属性面板"></button>
+  </header>
+
+  <div id="workspace">
+    <aside id="sidebar">
+      <div class="side-body">
+        <div id="pane-maps" class="side-pane">
+          <div class="side-head">
+            <span class="ws-name" id="ws-name" title="双击重命名工作区"></span>
+            <button class="btn small primary" id="btn-new-map" title="新建一张顶层导图">＋ 新建</button>
+          </div>
+          <div class="map-list" id="map-list"></div>
+          <div class="side-tip">子导图由节点「下钻」关联，会显示在对应总导图下方；拖动导图条目可调整顺序（与父导图中节点的顺序同步），也可右键使用「上移 / 下移」。</div>
+        </div>
+      </div>
+      <div class="side-foot" id="side-foot"></div>
+    </aside>
+
+    <main id="main">
+      <div id="viewport">
+        <div id="world" class="mm-world">
+          <svg id="edge-svg" class="mm-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+          <div id="node-layer"></div>
+          <div id="overlay-layer"></div>
+        </div>
+        <div class="canvas-tip" id="canvas-tip">
+          <span>拖动画布平移</span><i>·</i><span>Ctrl + 滚轮缩放</span><i>·</i><span>双击节点编辑</span><i>·</i><span>拖动节点调整层级</span>
+        </div>
+        <div class="zoombar" id="zoombar">
+          <button id="zoom-out" title="缩小 (Ctrl+-)"></button>
+          <button id="zoom-label" title="重置为 100%">100%</button>
+          <button id="zoom-in" title="放大 (Ctrl+=)"></button>
+          <span class="zb-sep"></span>
+          <button id="btn-fit" title="适应画布 (Ctrl+0)"></button>
+        </div>
+        <div class="rel-hint" id="rel-hint" hidden></div>
+        <div class="drop-tip" id="drop-tip" hidden></div>
+      </div>
+      <section id="horiz-view" class="horiz-view">
+        <div class="ov-head">
+          <div class="ov-title"><b id="hv-map-title"></b><span id="hv-count"></span></div>
+          <div class="outline-tools">
+            <button class="btn small" id="hv-up" type="button" hidden>↑ 上钻</button>
+            <button class="btn small" id="hv-expand" type="button">全部展开</button>
+            <button class="btn small" id="hv-collapse" type="button">全部折叠</button>
+            <button class="btn small" id="hv-edit" type="button">编辑选中</button>
+            <button class="btn small primary" id="hv-add-child" type="button">＋ 子节点</button>
+          </div>
+        </div>
+        <div class="ov-tip">横向视图：嵌套表格——第一列是一级节点（合并单元格跨多行），第二列是多个二级节点，第三级及以后逐列向右展开；单击选中、双击 / F2 编辑文字、右键更多、点击 ▾/▸ 折叠展开（折叠后合并行收缩为 1 行）；Enter 新建同级、Tab 新建子节点、Delete 删除。</div>
+        <div class="horiz-scroll" id="horiz-body"></div>
+      </section>
+      <section id="nested-view" class="nested-view">
+        <div class="ov-head">
+          <div class="ov-title"><b id="nv-map-title"></b><span id="nv-count"></span></div>
+          <div class="outline-tools">
+            <button class="btn small" id="nv-up" type="button" hidden>↑ 上钻</button>
+          </div>
+        </div>
+        <div class="ov-tip">横向视图（表格嵌套）：上下两级组成一个「一行两列」表格；下级与下下级继续在下级单元格中嵌套表格，多个下级纵向排列；叶子节点为单格。单击选中、双击节点文字编辑；表格节点内嵌可编辑表格（双击单元格编辑，Enter 提交，Shift+Enter 换行）；批注/图片/附件/内链/下钻等图标均可点击。此视图不提供折叠与展开。</div>
+        <div class="nv-scroll" id="nested-body"></div>
+      </section>
+      <section id="outline-view" class="outline-view">
+        <div class="ov-head">
+          <div class="ov-title"><b id="ov-map-title"></b><span id="outline-count"></span></div>
+          <div class="outline-tools">
+            <button class="btn small" id="ol-up" type="button" hidden>↑ 上钻</button>
+            <button class="btn small" id="ol-expand" type="button">全部展开</button>
+            <button class="btn small" id="ol-collapse" type="button">全部折叠</button>
+            <button class="btn small primary" id="ov-add-child" type="button">＋ 子节点</button>
+          </div>
+        </div>
+        <div class="ov-tip">大纲视图：层级结构清晰列出当前导图；单击选中、双击（或 F2）编辑文字；Enter 新建同级、Tab 新建子节点、Delete 删除；点击左侧箭头折叠 / 展开。</div>
+        <div class="outline-list" id="outline-list"></div>
+      </section>
+      <div class="floating-bar" id="table-bar" hidden></div>
+      <div class="floating-bar fmt-bar" id="fmt-bar" hidden></div>
+      <div class="floating-bar node-quickbar" id="node-bar" hidden></div>
+    </main>
+
+    <aside id="inspector">
+      <div class="insp-tabs">
+        <button class="insp-tab active" data-tab="node">节点属性</button>
+        <button class="insp-tab" data-tab="map">导图设置</button>
+      </div>
+      <div class="insp-body" id="insp-body"></div>
+    </aside>
+  </div>
+
+  <footer id="statusbar">
+    <span id="save-status" class="save-status"><i class="dot"></i><span class="txt">正在加载…</span></span>
+    <span class="sb-sep">|</span>
+    <span id="stat-info"></span>
+    <span class="sb-sep" id="table-hint-sep" hidden>|</span>
+    <span id="table-hint" hidden></span>
+    <span class="flex-1"></span>
+    <span id="shortcut-hint">Tab 子节点 · Enter 同级 · F2 编辑 · F4 折叠 · Alt+↑↓ 上下钻 · 右键更多</span>
+  </footer>
+
+  <div id="ctx-menu" class="ctx-menu" hidden></div>
+  <div id="toast-root" class="toast-root"></div>
+  <div id="modal-root" class="modal-root" hidden></div>
+  <input type="file" id="file-import" accept=".mmap,.json,application/json" hidden>
+  <input type="file" id="file-image" accept="image/*" hidden>
+  <input type="file" id="file-attach" multiple hidden>
+  <input type="file" id="file-cell-image" accept="image/*" multiple hidden>
+  <input type="file" id="file-cell-attach" multiple hidden>
+
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/table.js"></script>
+  <script src="assets/js/sample.js"></script>
+  <script src="assets/js/store.js"></script>
+  <script src="assets/js/viewer.js"></script>
+  <script src="assets/js/exporter.js"></script>
+  <script src="assets/js/ui.js"></script>
+  <script src="assets/js/viewcommon.js"></script>
+  <script src="assets/js/renderer.js"></script>
+  <script src="assets/js/tablebar.js"></script>
+  <script src="assets/js/fmtbar.js"></script>
+  <script src="assets/js/sidebar.js"></script>
+  <script src="assets/js/outline.js"></script>
+  <script src="assets/js/horizview.js"></script>
+  <script src="assets/js/nestedview.js"></script>
+  <script src="assets/js/inspector.js"></script>
+  <script src="assets/js/wordexport.js"></script>
+  <script src="assets/js/contentparse.js"></script>
+  <script src="assets/js/aipanel.js"></script>
+  <script src="assets/js/extradialogs.js"></script>
+  <script src="assets/js/navoutline.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
